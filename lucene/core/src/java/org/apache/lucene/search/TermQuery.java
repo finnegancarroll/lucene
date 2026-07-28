@@ -127,6 +127,16 @@ public class TermQuery extends Query {
         return null;
       }
 
+      // Eagerly resolve the term state to restore null short-circuit behavior.
+      // If the term does not exist in this segment, return null so that parent
+      // BooleanWeight.scorerSupplier() can skip constructing scorer suppliers
+      // for sibling clauses (e.g., expensive multi-term access-control filters).
+      // See: https://github.com/apache/lucene/pull/13359
+      final TermState resolvedState = stateSupplier.get();
+      if (resolvedState == null) {
+        return null;
+      }
+
       return new ScorerSupplier() {
 
         private TermsEnum termsEnum;
@@ -134,12 +144,8 @@ public class TermQuery extends Query {
 
         private TermsEnum getTermsEnum() throws IOException {
           if (termsEnum == null) {
-            TermState state = stateSupplier.get();
-            if (state == null) {
-              return null;
-            }
             termsEnum = context.reader().terms(term.field()).iterator();
-            termsEnum.seekExact(term.bytes(), state);
+            termsEnum.seekExact(term.bytes(), resolvedState);
           }
           return termsEnum;
         }
