@@ -279,6 +279,10 @@ final class BooleanWeight extends Weight {
   public ScorerSupplier scorerSupplier(LeafReaderContext context) throws IOException {
     int minShouldMatch = query.getMinimumNumberShouldMatch();
 
+    if (minShouldMatch > 0 && minShouldMatchUnreachable(context, minShouldMatch)) {
+      return null;
+    }
+
     final Map<Occur, Collection<ScorerSupplier>> scorers = new EnumMap<>(Occur.class);
     for (Occur occur : Occur.values()) {
       scorers.put(occur, new ArrayList<>());
@@ -327,5 +331,49 @@ final class BooleanWeight extends Weight {
 
     return new BooleanScorerSupplier(
         this, scorers, scoreMode, minShouldMatch, context.reader().maxDoc());
+  }
+
+  /** A single-term clause, possibly wrapped in boosts and/or a constant-score wrapper. */
+  private static boolean isTermLike(Query q) {
+    while (true) {
+      if (q instanceof BoostQuery bq) {
+        q = bq.getQuery();
+      } else if (q instanceof ConstantScoreQuery cq) {
+        q = cq.getQuery();
+      } else {
+        return q instanceof TermQuery;
+      }
+    }
+  }
+
+  /**
+   * Returns true if the SHOULD clauses provably cannot reach {@code minShouldMatch} in this
+   * segment, judged only from single-term SHOULD clauses (one dictionary lookup each). This runs
+   * before any other clause is built, so a query such as {@code filter: <expensive> should: [term,
+   * term] minShouldMatch=1} does not build the expensive clause when none of the terms exist in
+   * the segment. SHOULD clauses that are not single terms, or whose supplier cannot tell, are
+   * assumed to possibly match, so this never returns true when the query could match.
+   */
+  private boolean minShouldMatchUnreachable(LeafReaderContext context, int minShouldMatch)
+      throws IOException {
+    int possible = 0;
+    for (WeightedBooleanClause wc : weightedClauses) {
+      if (wc.clause.occur() != Occur.SHOULD) {
+        continue;
+      }
+      if (isTermLike(wc.clause.query()) == false) {
+        possible++;
+      } else {
+        ScorerSupplier supplier = wc.weight.scorerSupplier(context);
+        if (supplier != null
+            && (supplier instanceof ProbeableScorerSupplier p && p.isKnownEmpty()) == false) {
+          possible++;
+        }
+      }
+      if (possible >= minShouldMatch) {
+        return false;
+      }
+    }
+    return true;
   }
 }
