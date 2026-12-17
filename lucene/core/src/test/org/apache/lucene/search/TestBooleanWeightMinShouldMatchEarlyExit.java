@@ -169,6 +169,9 @@ public class TestBooleanWeightMinShouldMatchEarlyExit extends LuceneTestCase {
     assertTrue(counting.supplierCalls.get() > 0);
   }
 
+  // Note: with minShouldMatch == number of SHOULD clauses BooleanQuery#rewrite turns them into
+  // required clauses before BooleanWeight sees them, so these tests use more SHOULD clauses than
+  // minShouldMatch where that matters.
   public void testMinShouldMatchAboveNumberOfShouldClauses() throws IOException {
     CountingQuery counting = new CountingQuery();
     Query q =
@@ -188,6 +191,7 @@ public class TestBooleanWeightMinShouldMatchEarlyExit extends LuceneTestCase {
             .add(counting, Occur.FILTER)
             .add(term("present"), Occur.SHOULD)
             .add(term("a"), Occur.SHOULD)
+            .add(term("b"), Occur.SHOULD)
             .setMinimumNumberShouldMatch(2)
             .build();
     assertEquals(0, matches(q, ScoreMode.COMPLETE));
