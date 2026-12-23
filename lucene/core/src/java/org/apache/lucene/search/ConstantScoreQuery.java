@@ -143,7 +143,12 @@ public final class ConstantScoreQuery extends Query {
           if (innerScorerSupplier == null) {
             return null;
           }
-          return new ScorerSupplier() {
+          return new ProbeableScorerSupplier() {
+            @Override
+            boolean isKnownEmpty() throws IOException {
+              return innerScorerSupplier instanceof ProbeableScorerSupplier p && p.isKnownEmpty();
+            }
+
             @Override
             public Scorer get(long leadCost) throws IOException {
               final Scorer innerScorer = innerScorerSupplier.get(leadCost);
