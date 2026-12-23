@@ -126,7 +126,7 @@ public class TermQuery extends Query {
         return null;
       }
 
-      return new ScorerSupplier() {
+      return new ProbeableScorerSupplier() {
 
         private TermsEnum termsEnum;
         private boolean topLevelScoringClause = false;
@@ -141,6 +141,11 @@ public class TermQuery extends Query {
             termsEnum.seekExact(term.bytes(), state);
           }
           return termsEnum;
+        }
+
+        @Override
+        boolean isKnownEmpty() throws IOException {
+          return getTermsEnum() == null;
         }
 
         @Override
