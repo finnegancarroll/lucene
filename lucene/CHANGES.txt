@@ -32,6 +32,10 @@ Optimizations
 * GITHUB#16956: Merges that reuse an existing HNSW graph no longer read the query vector of every
   copied node, which slowed the graph copy by 2.4x to 10x in one benchmark. (Ankur Goel)
 
+* GITHUB#15887: BooleanQuery no longer builds the other clauses of a segment when its single-term
+  SHOULD clauses, for example terms that do not occur in the segment, cannot reach
+  minimumNumberShouldMatch. (Finn Carroll)
+
 Bug Fixes
 ---------------------
 (No changes)
